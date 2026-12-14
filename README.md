@@ -80,6 +80,9 @@ Einstellungen bleiben bei Updates erhalten.
 
 ## Smart-Home-Befehle (Auszug)
 
+**Alle Befehle mit Parametern und Beispielen für Home Assistant, ioBroker, Node-RED und iOS-Kurzbefehle: [API.md](API.md)**
+
+
 | Befehl | Wirkung |
 |---|---|
 | `/api/extra?n=GEBURTSTAG&on=1&color=FFB400` | Extra-Wort ein/aus, Farbe optional |
