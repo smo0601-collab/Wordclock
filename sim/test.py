@@ -144,7 +144,12 @@ get("/api/set?showIp=0"); time.sleep(2.2); print("  (Router startet langsamer al
 
 if shutil.which("mosquitto"):
     print("MQTT (echter Broker)")
-    conf = cwd + "/m.conf"; open(conf, "w").write("listener 18830 127.0.0.1\nallow_anonymous true\n"); br = subprocess.Popen(["mosquitto", "-c", conf], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(.7)
+    # ohne Konfigurationsdatei: nur lokal erreichbar, ohne Anmeldung (Ubuntu sperrt per AppArmor Dateien in /tmp)
+    br = subprocess.Popen(["mosquitto", "-p", "18830"], cwd="/", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for _ in range(50):
+        try: socket.create_connection(("127.0.0.1", 18830), 1).close(); break
+        except OSError: time.sleep(.1)
+    else: br.kill(); stop(); raise SystemExit("mosquitto startet nicht:\n" + br.stdout.read())
     def sub(t, n=1): return subprocess.run(["mosquitto_sub", "-h", "127.0.0.1", "-p", "18830", "-t", t, "-C", str(n), "-W", "4", "-v"], capture_output=True, text=True).stdout.strip().split("\n")
     def pub(t, m): subprocess.run(["mosquitto_pub", "-h", "127.0.0.1", "-p", "18830", "-t", t, "-m", m]); time.sleep(.3)
     get("/api/stop"); form("/api/set", mqTopic="uhr/flur", mqPort=18830, mqHost="127.0.0.1"); time.sleep(1.5); ok("verbunden", js("/api/state")["mqtt"] == "verbunden", js("/api/state")["mqtt"])
