@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WordClock 16x16</title>
+<style>
+:root{--bg:#f4f4f6;--card:#fff;--fg:#1d1d22;--mut:#6b6b76;--acc:#0a84ff;--bd:#e2e2e8}
+@media(prefers-color-scheme:dark){:root{--bg:#121216;--card:#1c1c22;--fg:#ececf1;--mut:#9a9aa6;--acc:#4da3ff;--bd:#2c2c35}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;max-width:960px;margin:auto}
+h1{font-size:19px;margin:0}small,.mut{color:var(--mut)}
+nav{display:flex;gap:6px;overflow-x:auto;padding:0 16px;max-width:960px;margin:auto}
+nav button{border:1px solid var(--bd);background:var(--card);color:var(--fg);padding:8px 14px;border-radius:20px;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{max-width:960px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--bd);flex-wrap:wrap}
+.card>.row:first-of-type{border-top:0}
+.row>label:first-child{flex:1;min-width:150px}
+input[type=range]{width:170px}input[type=color]{width:44px;height:32px;border:0;background:none;padding:0;cursor:pointer}
+input,select{font:inherit;padding:6px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);min-width:0}
+input[type=number]{width:72px}
+.btn{background:var(--acc);color:#fff;border:0;padding:8px 14px;border-radius:9px;cursor:pointer;font:inherit;font-size:14px}
+.btn.sec{background:transparent;color:var(--acc);border:1px solid var(--acc)}.btn.red{background:#e5484d}
+.btn.ico{padding:6px 10px;background:transparent;color:var(--fg);border:1px solid var(--bd)}
+.grid{display:grid;grid-template-columns:repeat(16,1fr);gap:2px;background:#000;padding:10px;border-radius:12px;max-width:440px;margin:auto;aspect-ratio:1}
+.grid span{display:flex;align-items:center;justify-content:center;font:600 clamp(9px,2.6vw,16px)/1 system-ui,sans-serif;color:#262626}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--bd);padding:6px 12px;border-radius:16px;cursor:pointer;user-select:none}
+.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:-1px;box-shadow:0 0 0 1px #0004}
+.sw{position:relative;width:44px;height:26px;flex:none;display:inline-block}.sw input{opacity:0;width:0;height:0}
+.sw i{position:absolute;inset:0;background:var(--bd);border-radius:13px;transition:.2s;cursor:pointer}
+.sw i:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+i{background:var(--acc)}.sw input:checked+i:before{transform:translateX(18px)}
+.item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border:1px solid var(--bd);border-radius:10px;margin:8px 0;background:var(--bg)}
+.item input,.item select{background:var(--card)}
+.item .grow{flex:1;min-width:180px}
+.days{display:inline-flex;gap:3px}
+.day{border:1px solid var(--bd);background:var(--card);color:var(--fg);padding:5px 7px;border-radius:7px;cursor:pointer;font-size:13px}
+.day.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.lbl{font-size:13px;color:var(--mut)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#playbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--bd);box-shadow:0 6px 24px #0004;padding:8px 8px 8px 14px;border-radius:14px;z-index:8;max-width:calc(100% - 24px)}
+#playbar span{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#playbar .btn{white-space:nowrap;flex:none}
+main{padding-bottom:80px}
+#toast{position:fixed;bottom:78px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:9px 16px;border-radius:9px;opacity:0;transition:.3s;pointer-events:none;z-index:9}
+#toast.show{opacity:1}
+.hide{display:none!important}
+button:focus-visible,input:focus-visible,select:focus-visible,.chip:focus-visible,.sw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}
+code{background:var(--bg);padding:2px 5px;border-radius:5px;font-size:13px;word-break:break-all}
+</style></head><body>
+<header><div><h1>WordClock 16x16</h1><small id="clock">–</small></div><small id="ver"></small></header>
+<nav id="nav"></nav>
+<main>
+<section data-tab="Start">
+ <div class="card"><h2>Live-Vorschau</h2><div class="grid" id="grid"></div></div>
+ <div class="card"><h2>Schnellzugriff</h2>
+  <div class="row"><label>LEDs eingeschaltet</label><label class="sw"><input type="checkbox" data-k="power"><i></i></label></div>
+  <div class="row"><label>Helligkeit Tag</label><input type="range" min="1" max="255" data-k="briDay"></div>
+  <div class="row"><label>Anzeige</label><select data-k="dispMode"><option value="0">Wörter</option><option value="1">Digital (HH / MM)</option></select></div>
+ </div>
+ <div class="card"><h2>Timer</h2>
+  <div class="row"><span class="bar" style="margin:0"><button class="btn sec" onclick="timer(3)">3 min</button><button class="btn sec" onclick="timer(5)">5 min</button><button class="btn sec" onclick="timer(10)">10 min</button><button class="btn sec" onclick="timer(15)">15 min</button><button class="btn sec" onclick="timer(30)">30 min</button></span></div>
+  <div class="row"><input type="number" id="tiMin" min="1" max="99" value="8" aria-label="Minuten"><span class="lbl">Min.</span><input class="grow" id="tiText" maxlength="60" placeholder="Text am Ende, z. B. Pizza!" style="flex:1"><button class="btn" onclick="timer(+$('#tiMin').value)">Start</button></div>
+  <p class="mut" style="margin:8px 0 0">Die Uhr zählt groß herunter und blinkt am Ende mit ALARM. Abbrechen mit ■ Stopp.</p>
+ </div>
+ <div class="card"><h2>Uhrzeit</h2>
+  <div class="row"><label>Uhrzeit der WordClock</label><span id="tClock">–</span></div>
+  <div class="row"><label>Uhrzeit dieses Geräts</label><span id="tDev">–</span></div>
+  <div class="row"><label>Quelle</label><span id="tSrc">–</span></div>
+  <div class="row"><label>Uhrzeit von diesem Gerät übernehmen</label><button class="btn" onclick="syncTime(true)">Übernehmen</button></div>
+  <div class="row"><label>Manuell stellen</label><span><input type="date" id="mDate"> <input type="time" id="mTime" step="1"> <button class="btn sec" onclick="setManual()">Setzen</button></span></div>
+  <div class="row"><label>Im Offline-Modus beim Öffnen dieser Seite automatisch übernehmen</label><label class="sw"><input type="checkbox" data-k="autoTime"><i></i></label></div>
+ </div>
+ <div class="card"><h2>Status</h2><div id="status"></div></div>
+</section>
+
+<section data-tab="Anzeige">
+ <div class="card"><h2>Farben</h2>
+  <div class="row"><label>Uhrzeit</label><input type="color" data-k="colTime"></div>
+  <div class="row"><label>Hintergrund</label><input type="color" data-k="colBg"></div>
+  <div class="row"><label>Helligkeit Hintergrund</label><input type="range" min="0" max="255" data-k="briBg"></div>
+  <div class="row"><label>Extra-Wörter</label><input type="color" data-k="colExtra"></div>
+  <div class="row"><label>Farbverlauf der Uhrzeit</label><select data-k="rainbow"><option value="0">feste Farbe</option><option value="1">Zufallsfarbe alle 5 Minuten</option><option value="2">Regenbogen</option></select></div>
+ </div>
+ <div class="card"><h2>Anzeige</h2>
+  <div class="row"><label>Anzeigeart</label><select data-k="dispMode"><option value="0">Wörter</option><option value="1">Digital (HH / MM)</option></select></div>
+  <div class="row"><label>Helligkeit Tag</label><input type="range" min="1" max="255" data-k="briDay"></div>
+  <div class="row"><label>„ES IST“ anzeigen</label><label class="sw"><input type="checkbox" data-k="showEsIst"><i></i></label></div>
+  <div class="row"><label>10:15 Uhr</label><select data-k="quarter"><option value="0">VIERTEL NACH ZEHN</option><option value="1">VIERTEL ELF</option></select></div>
+  <div class="row"><label>10:20 und 10:40 Uhr</label><select data-k="twenty"><option value="0">ZWANZIG NACH / VOR</option><option value="1">ZEHN VOR / NACH HALB</option></select></div>
+  <div class="row"><label>„GENAU“ anzeigen, wenn die Minute exakt passt</label><label class="sw"><input type="checkbox" data-k="genau"><i></i></label></div>
+  <div class="row"><label>Einzelminuten „+ 1–4 MINUTEN“</label><label class="sw"><input type="checkbox" data-k="showMinutes"><i></i></label></div>
+  <div class="row"><label>Weiche Übergänge</label><label class="sw"><input type="checkbox" data-k="smooth"><i></i></label></div>
+ </div>
+ <div class="card"><h2>Digitalanzeige zur vollen Stunde</h2>
+  <div class="row"><label>Zur vollen Stunde die Uhrzeit digital zeigen</label><label class="sw"><input type="checkbox" data-k="hourDig"><i></i></label></div>
+  <div class="row"><label>Dauer (Sekunden)</label><input type="number" min="3" max="60" data-k="hourDigSec"></div>
+  <div class="row"><label>Jetzt ausprobieren</label><button class="btn sec" onclick="api('/api/digital?now=1&amp;sec='+(cfg.hourDigSec||10))">▶ Digital zeigen</button> <button class="btn ico" onclick="stopAll()">■</button></div>
+ </div>
+ <div class="card"><h2>Silvester</h2>
+  <div class="row"><label>31.12. ab 23:59 Uhr: Countdown, Feuerwerk und Neujahrsgruß (auch in der Nachtruhe)</label><label class="sw"><input type="checkbox" data-k="nyShow"><i></i></label></div>
+ </div>
+ <div class="card"><h2>Laufschrift</h2>
+  <div class="row"><label>Geschwindigkeit (ms pro Pixel, kleiner = schneller)</label><input type="range" min="25" max="200" data-k="scrollMs"></div>
+  <div class="row"><label>IP-Adresse beim Start als Laufschrift</label><label class="sw"><input type="checkbox" data-k="showIp"><i></i></label></div>
+  <div class="row"><label>Geschwindigkeit testen</label><span><button class="btn sec" onclick="api('/api/scroll?now=1&amp;color=0&amp;text='+encodeURIComponent('Hallo! ÄÖÜ äöü ß 12:34 ♥'))">▶ Testtext</button> <button class="btn sec" onclick="api('/api/scroll?now=1&amp;color=FFFFFF&amp;text='+encodeURIComponent('IP '+lastIp))">▶ IP-Adresse</button> <button class="btn ico" onclick="stopAll()">■</button></span></div>
+ </div>
+</section>
+
+<section data-tab="Nacht">
+ <div class="card"><h2>Nachtmodus</h2>
+  <div class="row"><label>Nachtmodus aktiv</label><label class="sw"><input type="checkbox" data-k="nightOn"><i></i></label></div>
+  <div class="row"><label>Beginn</label><input type="time" data-k="nightFrom"></div>
+  <div class="row"><label>Ende</label><input type="time" data-k="nightTo"></div>
+  <div class="row"><label>Helligkeit Nacht (0 = aus)</label><input type="range" min="0" max="255" data-k="briNight"></div>
+  <div class="row"><label>Farbe Uhrzeit nachts</label><input type="color" data-k="colTimeN"></div>
+  <div class="row"><label>Nachts keine Laufschrift, Animationen und Stunden-Digitalanzeige</label><label class="sw"><input type="checkbox" data-k="quietNight"><i></i></label></div>
+  <div class="row"><label>Nachtansicht 10 Sekunden testen</label><span><button class="btn sec" onclick="testNight()">▶ Testen</button> <button class="btn ico" onclick="stopAll()">■</button></span></div>
+ </div>
+</section>
+
+<section data-tab="Extra-Wörter">
+ <div class="card"><h2>Sofort ein/aus</h2><p class="mut">Antippen schaltet ein Wort dauerhaft ein oder aus – unabhängig von den Zeitplänen.</p><div class="chips" id="extras"></div></div>
+ <div class="card"><h2>Farben der Extra-Wörter</h2>
+  <p class="mut">Jedes Wort kann eine eigene Farbe haben. ↺ setzt es auf die Standardfarbe zurück.</p>
+  <div class="row"><label><b>Standardfarbe</b></label><input type="color" data-k="colExtra"></div>
+  <div id="exColors"></div>
+ </div>
+ <div class="card"><h2>Zeitpläne</h2>
+  <p class="mut">Z. B. „MÜLL RAUS BRINGEN“ alle 2 Wochen ab einem Dienstag 18:00–08:00 (am Abend vorher bis zum Morgen danach), „GELBER SACK“ wöchentlich donnerstags, „TERMIN“ monatlich am 15. oder „FRISEUR“ einmalig an einem Datum. Gleiche Von-/Bis-Zeit = ganzer Tag.</p>
+  <div id="L_wr"></div>
+  <div class="bar"><button class="btn sec" onclick="addRow('wr')">+ Zeitplan</button><button class="btn" onclick="saveList('wr')">Speichern</button></div>
+ </div>
+ <div class="card"><h2>Urlaub</h2>
+  <p class="mut">„URLAUB“ leuchtet im ganzen Zeitraum (erster und letzter Tag eingeschlossen).</p>
+  <div id="L_vac"></div>
+  <div class="bar"><button class="btn sec" onclick="addRow('vac')">+ Zeitraum</button><button class="btn" onclick="saveList('vac')">Speichern</button></div>
+ </div>
+ <div class="card"><h2>Feiertage (automatisch)</h2>
+  <p class="mut">„FEIERTAG“ leuchtet an jedem gesetzlichen Feiertag deines Bundeslandes – für jedes Jahr automatisch berechnet, auch Ostern, Pfingsten und Buß- und Bettag.</p>
+  <div class="row"><label>Bundesland</label><select data-k="holRegion" id="holRegion"></select></div>
+  <div class="row"><label>Feiertagsgruß als Laufschrift (jede volle Stunde 9–20 Uhr)</label><label class="sw"><input type="checkbox" data-k="holScroll"><i></i></label></div>
+  <div class="row"><label>Testen</label><span><button class="btn sec" onclick="api('/api/preview?sec=10&amp;n=FEIERTAG')">▶ FEIERTAG</button> <button class="btn sec" onclick="testHolGreet()">▶ Gruß</button> <button class="btn ico" onclick="stopAll()">■</button></span></div>
+  <div style="font-weight:600;margin:12px 0 2px">Die nächsten Feiertage</div><div id="holList" class="mut"></div>
+ </div>
+ <div class="card"><h2>Geburtstage</h2>
+  <p class="mut">„GEBURTSTAG“ leuchtet am ganzen Tag. Datum als <b>TT.MM.</b> oder mit Geburtsjahr <b>TT.MM.JJJJ</b> – dann wird das Alter genannt.</p>
+  <div id="L_bd"></div>
+  <div class="bar"><button class="btn sec" onclick="addRow('bd')">+ Geburtstag</button><button class="btn" onclick="saveList('bd')">Speichern</button></div>
+  <div class="row" style="margin-top:10px"><label>Glückwunsch als Laufschrift</label><label class="sw"><input type="checkbox" data-k="bdGreet"><i></i></label></div>
+  <div class="row"><label>Wiederholen alle … Minuten</label><input type="number" min="5" max="720" data-k="bdEvery"></div>
+  <div class="row"><label>Zeitraum</label><span><input type="time" data-k="bdFrom"> – <input type="time" data-k="bdTo"></span></div>
+  <div class="row"><label>Animation davor</label><select data-k="bdAnim" id="bdAnim"></select></div>
+  <div class="row"><label>Farbe der Laufschrift</label><input type="color" data-k="bdColor"></div>
+  <div class="row"><label>Glückwunsch testen</label><span><button class="btn sec" onclick="api('/api/bdtest?name=Max&amp;year=0')">▶ Testen</button> <button class="btn ico" onclick="stopAll()">■</button></span></div>
+ </div>
+</section>
+
+<section data-tab="Laufschrift &amp; Animationen">
+ <div class="card"><h2>Sofort anzeigen</h2>
+  <div class="item"><input class="grow" id="nowText" placeholder="Text, z. B. Essen ist fertig! ♥" maxlength="120"><input type="color" id="nowCol" value="#ffffff"><label class="lbl"><input type="checkbox" id="nowRb"> Regenbogen</label><button class="btn" onclick="sendText()">Laufschrift</button></div>
+  <div class="item"><select id="nowAnim"></select><input type="color" id="nowACol" value="#ff1e3c"><input type="number" id="nowSec" value="10" min="2" max="300"><span class="lbl">Sek.</span><button class="btn" onclick="sendAnim()">Animation</button><button class="btn ico" onclick="stopAll()">■ Stopp</button></div>
+ </div>
+ <div class="card"><h2>Zeitplan</h2>
+  <p class="mut">Laufschriften und Animationen an bestimmten Tagen, Daten und Uhrzeiten. „alle 0 Min.“ = nur einmal zur Startzeit. Mehrere Einträge zur gleichen Zeit laufen nacheinander (z. B. erst Herz, dann Text).</p>
+  <div id="L_sh"></div>
+  <div class="bar"><button class="btn sec" onclick="addRow('sh',{type:0})">+ Laufschrift</button><button class="btn sec" onclick="addRow('sh',{type:1})">+ Animation</button><button class="btn" onclick="saveList('sh')">Speichern</button></div>
+ </div>
+ <div class="card"><h2>Smart-Home-Befehle</h2><p class="mut">Diese Adressen kannst du z. B. aus Home Assistant, ioBroker oder iOS-Kurzbefehlen aufrufen. Mit Passwort: <code>http://admin:PASSWORT@wordclock.local/api/…</code></p>
+  <p><code>/api/scroll?text=Hallo&amp;color=FF0000&amp;passes=2</code><br><code>/api/anim?id=0&amp;sec=10</code> <small>(0 Herz, 1 Feuerwerk, 2 Schnee, 3 Regenbogen, 4 Konfetti, 5 Matrix, 6 Weihnachtsbaum, 7 Kaminfeuer, 8 Plasma, 9 Sternenhimmel, 10 Geburtstagstorte)</small><br><code>/api/digital?sec=10</code><br><code>/api/timer?min=8&amp;text=Pizza</code><br><code>/api/extra?n=GEBURTSTAG&amp;on=1&amp;color=FFB400</code> <small>(color optional; Leerzeichen im Namen dürfen fehlen, z. B. <code>n=MÜLLRAUSBRINGEN</code>)</small><br><code>/api/holidays?r=2&amp;y=2027</code> <small>(Feiertagsliste)</small><br><code>/api/power?on=0</code> · <code>/api/bri?v=80</code> · <code>/api/stop</code><br><code>/api/settime?epoch=1793520000</code> <small>(Unix-Zeit in Sekunden, z. B. vom steuernden Gerät)</small><br><code>/api/settime?y=2026&amp;mo=11&amp;d=1&amp;h=12&amp;mi=30&amp;s=0</code> <small>(Ortszeit)</small></p></div>
+</section>
+
+<section data-tab="System">
+ <div class="card"><h2>Zugriffsschutz</h2>
+  <p class="mut" id="authState"></p>
+  <div class="row"><label>Benutzername</label><input id="aUser" maxlength="32" autocomplete="username"></div>
+  <div class="row"><label>Neues Passwort (leer = kein Schutz)</label><input id="aPass" type="password" maxlength="64" autocomplete="new-password"></div>
+  <div class="row"><label>Passwort wiederholen</label><input id="aPass2" type="password" maxlength="64" autocomplete="new-password"></div>
+  <div class="row"><label class="mut">Mit Passwort fragt der Browser danach nach Benutzername und Passwort.</label><button class="btn" onclick="saveAuth()">Speichern</button></div>
+ </div>
+ <div class="card"><h2>Offline-Modus</h2>
+  <p class="mut">Ohne Heimnetz und Internet: Die Uhr öffnet ein eigenes WLAN. Verbinde dich damit – die Web-Oberfläche öffnet sich (sonst <b>http://192.168.4.1</b>) und übernimmt die Uhrzeit deines Geräts. Nach einem Stromausfall muss die Zeit neu übernommen werden („ZEIT“ und „WLAN“ leuchten dann). Software-Neustarts und Updates überstehen die Zeit.</p>
+  <div class="row"><label>Offline-Modus</label><span id="offState" class="mut"></span><button class="btn" id="offBtn" onclick="toggleOffline()">…</button></div>
+  <div class="row"><label>Name des eigenen WLANs</label><input id="apName" maxlength="32"></div>
+  <div class="row"><label>Passwort (optional, 8–63 Zeichen) – <span id="apPwState"></span></label><input id="apPass" type="password" maxlength="63" placeholder="leer = ohne Passwort"></div>
+  <div class="row"><label class="mut">Änderungen wirken nach einem Neustart.</label><button class="btn sec" onclick="saveAp()">Speichern</button></div>
+ </div>
+ <div class="card"><h2>WLAN (Heimnetz)</h2>
+  <div class="row"><label>Verbunden mit</label><span id="curWifi">–</span></div>
+  <div class="row"><label>Neues WLAN</label><span><select id="wSsid"><option value="">– bitte suchen –</option></select> <button class="btn ico" onclick="scan()">Suchen</button></span></div>
+  <div class="row"><label>oder Name manuell</label><input id="wMan" placeholder="WLAN-Name"></div>
+  <div class="row"><label>Passwort</label><input id="wPass" type="password"></div>
+  <div class="row"><label class="mut">Die Uhr startet neu. Klappt die Verbindung nicht, öffnet sie wieder „WordClock-Setup“.</label><button class="btn" onclick="saveWifi()">Speichern &amp; verbinden</button></div>
+ </div>
+ <div class="card"><h2>MQTT / Home Assistant</h2>
+  <p class="mut">Mit eingetragenem Broker erscheint die Uhr in Home Assistant von selbst als Gerät: Licht, alle Extra-Wörter, Laufschrift, Animationen und Timer.</p>
+  <div class="row"><label>Status</label><span id="mqState">–</span></div>
+  <div class="row"><label>Broker (IP oder Name, leer = aus)</label><input id="mqHost" placeholder="192.168.178.20"></div>
+  <div class="row"><label>Port</label><input type="number" id="mqPort" min="1" max="65535"></div>
+  <div class="row"><label>Benutzer</label><input id="mqUser" autocomplete="off"></div>
+  <div class="row"><label>Passwort</label><input id="mqPass" type="password" autocomplete="new-password"></div>
+  <div class="row"><label>Thema (bei mehreren Uhren je Uhr anders)</label><input id="mqTopic" maxlength="40"></div>
+  <div class="row"><label>Home-Assistant-Erkennung</label><label class="sw"><input type="checkbox" data-k="mqHa"><i></i></label></div>
+  <div class="row"><label></label><button class="btn" onclick="saveMq()">Speichern</button></div>
+ </div>
+ <div class="card"><h2>Sicherung</h2>
+  <p class="mut">Speichert alle Einstellungen, Farben, Zeitpläne, Urlaube und Geburtstage in eine Datei. Passwörter und WLAN-Daten sind nicht enthalten.</p>
+  <div class="row"><label>Sicherung herunterladen</label><button class="btn sec" onclick="backup()">Herunterladen</button></div>
+  <div class="row"><label>Sicherung einspielen</label><span><input type="file" id="bkFile" accept=".json"> <button class="btn sec" onclick="restore()">Einspielen</button></span></div>
+ </div>
+ <div class="card"><h2>LED-Ausrichtung</h2>
+  <p class="mut">Wenn falsche Buchstaben leuchten: Testbild starten und ändern, bis oben links <b style="color:#e5484d">rot</b>, oben rechts <b style="color:#30a46c">grün</b>, unten links <b style="color:#0a84ff">blau</b> und „ES IST“ richtig leuchtet.</p>
+  <div class="row"><label>Erste LED (DIN) von vorne gesehen</label><select data-k="startCorner"><option value="0">oben links</option><option value="1">oben rechts</option><option value="2">unten links</option><option value="3">unten rechts</option></select></div>
+  <div class="row"><label>Streifenrichtung</label><select data-k="byColumns"><option value="1">senkrecht (Spalten)</option><option value="0">waagerecht (Zeilen)</option></select></div>
+  <div class="row"><label>Zickzack-Verdrahtung</label><label class="sw"><input type="checkbox" data-k="serpentine"><i></i></label></div>
+  <div class="row"><label>Testbild</label><span><button class="btn sec" onclick="api('/api/test?on=1')">Start</button> <button class="btn ico" onclick="api('/api/test?on=0')">■ Stopp</button></span></div>
+ </div>
+ <div class="card"><h2>Zeit</h2>
+  <div class="row"><label>Zeitserver</label><input type="text" data-k="ntp"></div>
+  <div class="row"><label>Zeitzone (POSIX)</label><input type="text" data-k="tz"></div>
+ </div>
+ <div class="card"><h2>Firmware-Update über WLAN</h2>
+  <div class="row"><label id="updInfo">Installiert: –</label><button class="btn sec" onclick="checkUpd()">Nach Updates suchen</button></div>
+  <p class="mut">Datei <code>WordClock_Update_WLAN.bin</code> (oder in der Arduino IDE: <i>Sketch → Kompilierte Binärdatei exportieren</i> → <code>.ino.bin</code>) hier hochladen. Alternativ direkt aus der Arduino IDE über den Netzwerk-Port „wordclock“.</p>
+  <input type="file" id="fw" accept=".bin"> <button class="btn" onclick="upload()">Hochladen</button>
+  <p id="upst"></p>
+ </div>
+ <div class="card"><h2>Wartung</h2>
+  <div class="row"><label>Neustart</label><button class="btn sec" onclick="if(confirm('Neu starten?'))api('/api/restart')">Neu starten</button></div>
+  <div class="row"><label>WLAN-Daten löschen</label><button class="btn red" onclick="if(confirm('WLAN-Daten löschen und neu einrichten?'))api('/api/wifireset',{method:'POST'})">Löschen</button></div>
+  <div class="row"><label>Alles zurücksetzen</label><button class="btn red" onclick="if(confirm('Alle Einstellungen und Listen löschen?'))api('/api/factory',{method:'POST'})">Zurücksetzen</button></div>
+ </div>
+</section>
+</main>
+<div id="playbar" class="hide"><span id="playwhat"></span><button class="btn red" onclick="stopAll()">■ Stopp</button></div>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let cfg={},layout=[],extras=[],anims=[],lists={wr:[],vac:[],bd:[],sh:[]};
+const hex=n=>'#'+(n>>>0).toString(16).padStart(6,'0'), unhex=s=>parseInt(s.slice(1),16);
+const mm=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+const unmm=s=>{const[a,b]=(s||'0:0').split(':');return(+a)*60+(+b)};
+const REASON={2:'Anmeldung abgelaufen',3:'Router hat getrennt',4:'Inaktivität',8:'abgemeldet',15:'Passwort/Schlüssel-Timeout',200:'Signal verloren',201:'WLAN nicht gefunden',202:'Anmeldung fehlgeschlagen',204:'Handshake-Timeout',205:'Verbindung fehlgeschlagen'};
+const KINDS=[[0,'Täglich'],[1,'Wöchentlich am'],[4,'Alle … Wochen'],[5,'Monatlich am'],[2,'Jährlich am'],[3,'Einmalig am']],WD=['Mo','Di','Mi','Do','Fr','Sa','So'];
+const clean=s=>String(s||'').replace(/[|\n\r]/g,' ');
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1800)}
+async function api(u,opt){try{const r=await fetch(u,opt);toast(r.ok?'OK':'Fehler: '+await r.text());return r.ok}catch(e){toast('Keine Verbindung')}}
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function sel(opts,val,fn){const s=el('select');opts.forEach((o,i)=>{const op=el('option',null,o);op.value=i;s.append(op)});s.value=val;s.onchange=()=>fn(+s.value);return s}
+function inp(type,val,fn,ph){const i=el('input');i.type=type;i.value=val;if(ph)i.placeholder=ph;i.oninput=()=>fn(i.value);return i}
+function lbl(t){return el('span','lbl',t)}
+// Tabs
+const secs=$$('section');secs.forEach((s,i)=>{const b=el('button',null,s.dataset.tab);b.onclick=()=>show(i);$('#nav').append(b)});
+function show(i){secs.forEach((s,j)=>s.classList.toggle('hide',i!=j));$$('nav button').forEach((b,j)=>b.classList.toggle('on',i==j));try{localStorage.tab=i}catch(e){}}
+let t0=0;try{t0=+localStorage.tab||0}catch(e){}show(t0<secs.length?t0:0);
+// Datum: Regel <-> ISO
+const today=new Date(),Y=today.getFullYear();
+function isoFrom(kind,d){d=+d||0;if((kind==3||kind==4)&&d>19000000)return Math.floor(d/10000)+'-'+String(Math.floor(d/100)%100).padStart(2,'0')+'-'+String(d%100).padStart(2,'0');
+ if(kind==2&&d)return Y+'-'+String(Math.floor(d/100)%100).padStart(2,'0')+'-'+String(d%100).padStart(2,'0');return Y+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0')}
+function dateFrom(kind,iso){const[y,m,d]=(iso||'').split('-').map(Number);if(!y||kind<2)return 0;return kind==2?m*100+d:y*10000+m*100+d}
+// Regel <-> Felder: mask = Wochentage (1) bzw. Wochenabstand (4), date = Datum bzw. Monatstag (5)
+function ruleIn(o,kind,mask,date){o.kind=kind;o.mask=kind==1?mask:0;o.weeks=kind==4?(mask||2):2;o.day=kind==5?(date||1):today.getDate();o.iso=isoFrom(kind,date);return o}
+function ruleOut(o){return[o.kind,o.kind==1?o.mask:o.kind==4?o.weeks:0,o.kind==5?o.day:dateFrom(o.kind,o.iso)]}
+function ymdToIso(d){d=+d;return d?Math.floor(d/10000)+'-'+String(Math.floor(d/100)%100).padStart(2,'0')+'-'+String(d%100).padStart(2,'0'):''}
+function isoToYmd(s){return +(s||'').replace(/-/g,'')||0}
+// Regel-Editor (Täglich / Wöchentlich / Alle N Wochen / Monatlich / Jährlich / Einmalig)
+function ruleUI(o){
+ const w=el('span');w.style.cssText='display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center';
+ const days=el('span','days');WD.forEach((d,i)=>{const b=el('button','day'+((o.mask>>i)&1?' on':''),d);b.type='button';b.onclick=()=>{o.mask^=1<<i;b.classList.toggle('on')};days.append(b)});
+ const dt=inp('date',o.iso,v=>o.iso=v);
+ const wk=Object.assign(inp('number',o.weeks,v=>o.weeks=Math.max(2,Math.min(8,+v||2))),{min:2,max:8}),wkl=lbl('Wochen, ab');
+ const md=Object.assign(inp('number',o.day,v=>o.day=Math.max(1,Math.min(31,+v||1))),{min:1,max:31}),mdl=lbl('. des Monats');
+ const s=el('select');KINDS.forEach(([v,t])=>{const op=el('option',null,t);op.value=v;s.append(op)});s.value=o.kind;s.onchange=()=>{o.kind=+s.value;upd()};
+ function upd(){days.classList.toggle('hide',o.kind!=1);dt.classList.toggle('hide',![2,3,4].includes(o.kind));
+  [wk,wkl].forEach(e=>e.classList.toggle('hide',o.kind!=4));[md,mdl].forEach(e=>e.classList.toggle('hide',o.kind!=5))}
+ w.append(s,days,wk,wkl,md,mdl,dt);upd();return w}
+function timeUI(o){const w=el('span');w.style.cssText='display:inline-flex;gap:4px;align-items:center';
+ w.append(lbl('von'),inp('time',mm(o.from),v=>o.from=unmm(v)),lbl('bis'),inp('time',mm(o.to),v=>o.to=unmm(v)));return w}
+// Listen: Parser, Zeilen-Editoren, Serialisierer
+const P={
+ wr:l=>{const f=l.split('|');return ruleIn({word:+f[0],from:+f[4],to:+f[5]},+f[1],+f[2],+f[3])},
+ vac:l=>{const f=l.split('|');return{from:ymdToIso(f[0]),to:ymdToIso(f[1])}},
+ bd:l=>{const f=l.split('|');const d=+f[1];return{name:f[0],date:String(d%100).padStart(2,'0')+'.'+String(Math.floor(d/100)).padStart(2,'0')+'.'+(+f[2]?f[2]:'')}},
+ sh:l=>{const f=l.split('|');return ruleIn({type:+f[0],anim:+f[1],color:+f[2],from:+f[6],to:+f[7],every:+f[8],dur:+f[9],text:f.slice(10).join(' ')},+f[3],+f[4],+f[5])}
+};
+const D={wr:ruleIn({word:2,from:0,to:0},1,0,0),vac:{from:'',to:''},bd:{name:'',date:''},
+ sh:ruleIn({type:0,anim:0,color:0xFFFFFF,from:480,to:1200,every:60,dur:1,text:''},0,0,0)};
+const S={
+ wr:o=>[o.word,...ruleOut(o),o.from,o.to].join('|'),
+ vac:o=>isoToYmd(o.from)+'|'+isoToYmd(o.to),
+ bd:o=>{const m=String(o.date).trim().match(/^(\d{1,2})\.(\d{1,2})\.?(\d{4})?$/);if(!m)throw'Datum „'+o.date+'“ bei '+(o.name||'?')+' bitte als TT.MM. eingeben';return clean(o.name)+'|'+(+m[2]*100+ +m[1])+'|'+(m[3]||0)},
+ sh:o=>[o.type,o.anim,o.color,...ruleOut(o),o.from,o.to,o.every,o.dur,clean(o.text)].join('|')
+};
+const ROW={
+ wr:o=>{const r=[];const ws=el('select');extras.forEach((n,i)=>{const op=el('option',null,n);op.value=i;ws.append(op)});ws.value=o.word;ws.onchange=()=>o.word=+ws.value;
+  r.push(ws,ruleUI(o),timeUI(o),tbtn(()=>'/api/preview?sec=10&mask='+(1<<o.word)));return r},
+ vac:o=>[lbl('vom'),inp('date',o.from,v=>o.from=v),lbl('bis'),inp('date',o.to,v=>o.to=v),tbtn(()=>'/api/preview?sec=10&n=URLAUB')],
+ bd:o=>[Object.assign(inp('text',o.name,v=>o.name=v,'Name'),{className:'grow',maxLength:24}),inp('text',o.date,v=>o.date=v,'TT.MM. oder TT.MM.JJJJ'),
+  tbtn(()=>{const m=String(o.date).match(/(\d{4})\s*$/);return '/api/bdtest?name='+encodeURIComponent(o.name||'Max')+'&year='+(m?m[1]:0)})],
+ sh:o=>{const r=[];
+  if(o.type==0){const t=inp('text',o.text,v=>o.text=v,'Laufschrift-Text');t.className='grow';t.maxLength=120;r.push(t);
+   const rb=el('input');rb.type='checkbox';rb.checked=!o.color;const c=inp('color',hex(o.color||0xFFFFFF),v=>{o.color=unhex(v)||1;rb.checked=false});
+   rb.onchange=()=>{o.color=rb.checked?0:unhex(c.value)||1};const l=el('label','lbl');l.append(rb,' Regenbogen');r.push(c,l)}
+  else{const a=sel(anims,o.anim,v=>o.anim=v);const c=inp('color',hex(o.color||0xFF1E3C),v=>o.color=unhex(v));if(!o.color)o.color=0xFF1E3C;r.push(a,c)}
+  const grp=(...a)=>{const g=el('span');g.style.cssText='display:inline-flex;gap:4px;align-items:center';g.append(...a);return g};
+  r.push(ruleUI(o),timeUI(o),grp(lbl('alle'),Object.assign(inp('number',o.every,v=>o.every=+v),{min:0,max:1440}),lbl('Min.')),
+   grp(Object.assign(inp('number',o.dur||1,v=>o.dur=+v),{min:1,max:600}),lbl(o.type==0?'Durchläufe':'Sek.')));
+  const pl=el('button','btn ico','▶');pl.title='Jetzt testen';pl.onclick=()=>api('/api/play',{method:'POST',body:S.sh(o)});r.push(pl);return r}
+};
+function renderList(k){const box=$('#L_'+k);box.innerHTML='';
+ if(!lists[k].length)box.append(el('p','mut','Noch keine Einträge.'));
+ lists[k].forEach((o,i)=>{const it=el('div','item');ROW[k](o).forEach(x=>it.append(x));const del=el('button','btn ico','✕');del.title='Löschen';del.onclick=()=>{lists[k].splice(i,1);renderList(k)};it.append(del);box.append(it)})}
+function addRow(k,extra){lists[k].push(Object.assign(JSON.parse(JSON.stringify(D[k])),extra||{}));renderList(k)}
+async function saveList(k){let body;try{body=lists[k].map(S[k]).join('\n')}catch(e){return toast(e)}
+ if(new Blob([body]).size>8000)return toast('Liste zu lang – bitte Einträge kürzen');
+ if(await api('/api/list?k='+k,{method:'POST',body}))toast('Gespeichert')}
+// Einstellungen
+async function load(){
+ const d=await (await fetch('/api/config')).json();cfg=d.cfg;layout=d.layout;extras=d.extras;anims=d.anims;
+ $('#ver').textContent='v'+d.version;
+ const ba=$('#bdAnim');ba.innerHTML='<option value="255">keine</option>';anims.forEach((n,i)=>{const o=el('option',null,n);o.value=i;ba.append(o)});
+ const hr=$('#holRegion');hr.innerHTML='';(d.regions||[]).forEach((n,i)=>{const o=el('option',null,n);o.value=i;hr.append(o)});
+ const na=$('#nowAnim');na.innerHTML='';anims.forEach((n,i)=>{const o=el('option',null,n);o.value=i;na.append(o)});
+ $$('[data-k]').forEach(e=>{const k=e.dataset.k,v=cfg[k];
+  if(e.type=='checkbox')e.checked=!!v;else if(e.type=='color')e.value=hex(v);else if(e.type=='time')e.value=mm(v);
+  else if(e.tagName=='SELECT')e.value=String(typeof v=='boolean'?+v:v);else e.value=v;
+  e.onchange=()=>save(e);if(e.type=='range')e.oninput=()=>save(e,true)});
+ const ex=$('#extras');ex.innerHTML='';
+ const dots=[],exCol=i=>hex(cfg.exColors[i]||cfg.colExtra);
+ extras.forEach((n,i)=>{const c=el('span','chip'+((cfg.extrasMask>>>i)&1?' on':''));const dt=el('span','dot');dt.style.background=exCol(i);dots[i]=dt;c.append(dt,n);
+  c.onclick=async()=>{const on=!c.classList.contains('on');await fetch('/api/extra?i='+i+'&on='+(on?1:0));c.classList.toggle('on',on)};ex.append(c)});
+ const xc=$('#exColors');xc.innerHTML='';
+ extras.forEach((n,i)=>{const r=el('div','row'),st=el('span','lbl',cfg.exColors[i]?'':'Standard'),c=el('input'),rs=el('button','btn ico','↺');
+  c.type='color';c.value=exCol(i);rs.title='Standardfarbe verwenden';
+  c.onchange=async()=>{if(c.value=='#000000'){c.value=exCol(i);return toast('Schwarz wäre unsichtbar – bitte andere Farbe')}
+   cfg.exColors[i]=unhex(c.value);if(await api('/api/extra?i='+i+'&color='+c.value.slice(1))){st.textContent='';dots[i].style.background=c.value}};
+  rs.onclick=async()=>{cfg.exColors[i]=0;if(await api('/api/extra?i='+i+'&color=0')){c.value=exCol(i);st.textContent='Standard';dots[i].style.background=exCol(i)}};
+  const g=el('span');g.style.cssText='display:inline-flex;gap:8px;align-items:center';g.append(st,c,rs,tbtn('/api/preview?sec=10&mask='+(1<<i)));r.append(el('label',null,n),g);xc.append(r)});
+ const g=$('#grid');g.innerHTML='';layout.forEach(row=>[...row].forEach(ch=>g.append(el('span',null,ch))));
+ for(const k in lists){lists[k]=(d.lists[k]||'').split('\n').filter(x=>x.trim()).map(P[k]);renderList(k)}
+ for(const k of ['mqHost','mqPort','mqUser','mqTopic'])$('#'+k).value=cfg[k]??'';$('#mqPass').value='';$('#mqPass').placeholder=cfg.mqHasPass?'gespeichert – leer = unverändert':'';
+ $('#updInfo').textContent='Installiert: '+d.version;
+ $('#holRegion').addEventListener('change',()=>setTimeout(loadHol,400));loadHol();
+ $('#aUser').value=cfg.adminUser||'admin';$('#aPass').value=$('#aPass2').value='';
+ $('#authState').textContent=cfg.authOn?'🔒 Geschützt – Anmeldung als „'+cfg.adminUser+'“ erforderlich. Das Passwort gilt auch für Updates aus der Arduino IDE.':'🔓 Kein Passwort gesetzt – jeder im WLAN kann die Uhr bedienen.';
+ $('#offState').textContent=cfg.offline?'aktiv – eigenes WLAN „'+cfg.apName+'“':'aus – Heimnetz';
+ $('#offBtn').textContent=cfg.offline?'Ausschalten':'Einschalten';$('#apName').value=cfg.apName||'';$('#apPwState').textContent=cfg.apHasPass?'derzeit mit Passwort':'derzeit ohne Passwort';
+ const n=new Date(),p2=x=>String(x).padStart(2,'0');$('#mDate').value=n.getFullYear()+'-'+p2(n.getMonth()+1)+'-'+p2(n.getDate());$('#mTime').value=n.toTimeString().slice(0,8);
+}
+let saveT;
+function save(e,deb){const k=e.dataset.k;let v;
+ if(e.type=='checkbox')v=e.checked?1:0;else if(e.type=='color')v=unhex(e.value);else if(e.type=='time')v=unmm(e.value);else v=e.value;
+ $$('[data-k="'+k+'"]').forEach(o=>{if(o!==e){if(o.type=='checkbox')o.checked=!!v;else if(o.type!='color'&&o.type!='time')o.value=v}});
+ const send=()=>fetch('/api/set?'+k+'='+encodeURIComponent(v)).then(r=>{if(!deb)toast(r.ok?'Gespeichert':'Fehler')});
+ if(deb){clearTimeout(saveT);saveT=setTimeout(send,150)}else send()}
+function sendText(){const t=$('#nowText').value.trim();if(!t)return toast('Bitte Text eingeben');
+ const c=$('#nowRb').checked?'0':$('#nowCol').value.slice(1);api('/api/scroll?now=1&passes=1&color='+c+'&text='+encodeURIComponent(t))}
+function sendAnim(){api('/api/anim?now=1&id='+$('#nowAnim').value+'&sec='+$('#nowSec').value+'&color='+$('#nowACol').value.slice(1))}
+async function scan(){toast('Suche WLANs…');try{const l=await (await fetch('/api/scan')).json();const s=$('#wSsid');s.innerHTML='';
+ l.forEach(n=>{const o=el('option',null,n.s+' ('+n.r+' dBm)');o.value=n.s;s.append(o)});toast(l.length+' Netze gefunden')}catch(e){toast('Suche fehlgeschlagen')}}
+async function saveWifi(){const s=$('#wMan').value.trim()||$('#wSsid').value;if(!s)return toast('Bitte WLAN wählen');
+ if(!confirm('Mit „'+s+'“ verbinden? Die Uhr startet neu.'))return;
+ const fd=new URLSearchParams();fd.append('s',s);fd.append('p',$('#wPass').value);
+ try{await fetch('/wifi',{method:'POST',body:fd})}catch(e){}toast('Gespeichert – Uhr startet neu')}
+// Uhrzeit stellen
+const fmt=ms=>new Date(ms).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+async function syncTime(manual){const ok=await fetch('/api/settime?src=dev&epoch='+Math.round(Date.now()/1000)).then(r=>r.ok).catch(()=>false);
+ if(manual||ok)toast(ok?'Uhrzeit übernommen':'Fehler beim Stellen')}
+function setManual(){const d=$('#mDate').value,t=$('#mTime').value;if(!d||!t)return toast('Datum und Uhrzeit eingeben');
+ const[y,mo,dd]=d.split('-'),[h,mi,s]=(t+':00').split(':');api('/api/settime?y='+y+'&mo='+(+mo)+'&d='+(+dd)+'&h='+(+h)+'&mi='+(+mi)+'&s='+(+s||0))}
+async function toggleOffline(){const on=!cfg.offline;
+ if(!confirm(on?'Offline-Modus einschalten? Die Uhr startet neu und öffnet das WLAN „'+(cfg.apName||'WordClock')+'“. Verbinde dich danach damit.':'Offline-Modus ausschalten? Die Uhr startet neu und verbindet sich wieder mit dem Heimnetz.'))return;
+ try{await fetch('/api/offline?on='+(on?1:0))}catch(e){}toast('Uhr startet neu…')}
+async function saveAp(){const n=$('#apName').value.trim(),p=$('#apPass').value;if(p&&p.length<8)return toast('Passwort mindestens 8 Zeichen');
+ if(await api('/api/set?apName='+encodeURIComponent(n)+'&apPass='+encodeURIComponent(p)))toast(p?'Gespeichert (mit Passwort) – wirkt nach Neustart':'Gespeichert (ohne Passwort) – wirkt nach Neustart')}
+let autoSynced=false;
+function tbtn(url){const b=el('button','btn ico','▶');b.type='button';b.title='Auf der Uhr testen';b.onclick=()=>api(typeof url=='function'?url():url);return b}
+function timer(m){if(!(m>0&&m<100))return toast('1 bis 99 Minuten');api('/api/timer?min='+m+'&text='+encodeURIComponent($('#tiText').value.trim()))}
+const form=o=>({method:'POST',body:new URLSearchParams(o)});
+async function saveMq(){const o={mqTopic:$('#mqTopic').value.trim()||'wordclock',mqPort:$('#mqPort').value||1883,mqUser:$('#mqUser').value,mqHost:$('#mqHost').value.trim()};
+ if($('#mqPass').value||!o.mqUser)o.mqPass=$('#mqPass').value;
+ if(await api('/api/set',form(o)))toast('Gespeichert – verbinde…')}
+// Sicherung: alles aus /api/config außer Zugängen und berechneten Werten
+const NOBK=['authOn','adminUser','apHasPass','mqHasPass','offline','power'];
+async function backup(){const d=await (await fetch('/api/config')).json();const c={...d.cfg};NOBK.forEach(k=>delete c[k]);
+ const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({wordclock:d.version,cfg:c,lists:d.lists},null,1)],{type:'application/json'}));
+ a.download='WordClock_Sicherung_'+isoFrom(0,0)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+async function restore(){const f=$('#bkFile').files[0];if(!f)return toast('Bitte Datei wählen');let d;
+ try{d=JSON.parse(await f.text())}catch(e){}if(!d||!d.wordclock||!d.cfg)return toast('Das ist keine WordClock-Sicherung');
+ if(!confirm('Alle Einstellungen und Listen durch die Sicherung (Version '+d.wordclock+') ersetzen?'))return;
+ const c={...d.cfg};NOBK.forEach(k=>delete c[k]);if(c.exColors)c.exColors=c.exColors.join(',');
+ let ok=(await fetch('/api/set',form(c))).ok;
+ for(const k of ['wr','vac','bd','sh'])if(d.lists&&d.lists[k]!=null)ok=(await fetch('/api/list?k='+k,{method:'POST',headers:{'Content-Type':'text/plain'},body:d.lists[k]})).ok&&ok;
+ toast(ok?'Sicherung eingespielt':'Teilweise eingespielt – bitte prüfen');setTimeout(()=>location.reload(),1500)}
+async function checkUpd(){const o=$('#updInfo'),v=$('#ver').textContent.slice(1);o.textContent='Suche…';
+ try{const r=await fetch('https://api.github.com/repos/smo0601-collab/Wordclock/releases/latest');
+  if(r.status==404)return o.textContent='Installiert: '+v+' – auf GitHub ist noch kein Release veröffentlicht.';
+  if(!r.ok)throw 0;const d=await r.json(),n=String(d.tag_name).replace(/^v/,'');
+  const num=x=>x.split('.').reduce((a,b)=>a*1000+(+b||0),0);
+  if(num(n)<=num(v))return o.textContent='Installiert: '+v+' – das ist die neueste Version.';
+  o.textContent='Neu: Version '+n+' – ';const a=el('a',null,'Datei herunterladen');const as=(d.assets||[]).find(x=>/Update_WLAN\.bin$/.test(x.name));a.href=as?as.browser_download_url:'https://github.com/smo0601-collab/Wordclock/releases/latest';a.target='_blank';a.rel='noreferrer';a.style.color='var(--acc)';o.append(a,', dann unten hochladen.')}
+ catch(e){o.textContent='Installiert: '+v+' – GitHub ist gerade nicht erreichbar.'}}
+function stopAll(){api('/api/stop')}
+let nextHol=null;
+async function loadHol(){const r=$('#holRegion').value,box=$('#holList');nextHol=null;
+ if(!+r){box.textContent='Kein Bundesland gewählt – FEIERTAG leuchtet nicht automatisch.';return}
+ try{const l=await (await fetch('/api/holidays?r='+r+'&y='+Y)).json();const t0=new Date();t0.setHours(0,0,0,0);
+  const up=l.filter(h=>new Date(h.d+'T00:00')>=t0).slice(0,8);nextHol=up[0]||null;
+  box.innerHTML=up.map(h=>'<div class="row"><label>'+h.n+'</label><span>'+new Date(h.d+'T00:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})+'</span></div>').join('')}
+ catch(e){box.textContent='Feiertage konnten nicht geladen werden.'}}
+function testHolGreet(){if(!nextHol)return toast('Bitte zuerst ein Bundesland wählen');
+ api('/api/scroll?now=1&color='+hex(cfg.exColors[4]||cfg.colExtra).slice(1)+'&text='+encodeURIComponent(nextHol.g))}
+async function saveAuth(){const u=$('#aUser').value.trim(),p=$('#aPass').value;
+ if(!u)return toast('Bitte Benutzernamen eingeben');if(p!==$('#aPass2').value)return toast('Passwörter stimmen nicht überein');
+ if(!p&&!confirm('Ohne Passwort kann jeder im WLAN die Uhr bedienen. Trotzdem speichern?'))return;
+ const b=new URLSearchParams();b.append('u',u);b.append('p',p);
+ if(await api('/api/auth',{method:'POST',body:b})){toast(p?'Geschützt – bitte neu anmelden':'Zugriffsschutz ausgeschaltet');setTimeout(()=>location.reload(),1500)}}
+function testNight(){if(+cfg.briNight===0)toast('Hinweis: Nachthelligkeit ist 0 – die LEDs sind nachts aus');api('/api/preview?night=1&sec=10')}
+let lastIp='';
+async function poll(){
+ try{const d=await (await fetch('/api/state')).json();lastIp=d.ip||'';
+  $('#playbar').classList.toggle('hide',!d.busy);$('#playwhat').textContent=d.busy?'▶ '+d.what:'';
+  if(d.offline&&cfg.autoTime&&!autoSynced&&(!d.epoch||Math.abs(d.epoch*1000-Date.now())>3000)){autoSynced=true;await syncTime(false)}
+  $('#tClock').textContent=d.epoch?fmt(d.epoch*1000):'nicht gestellt';$('#tDev').textContent=fmt(Date.now());$('#tSrc').textContent=d.tsrc||'–';
+  $('#clock').textContent=d.time||'Zeit wird geholt…';$('#curWifi').textContent=d.ssid+' ('+d.rssi+' dBm)';
+  const sp=$$('#grid span');for(let i=0;i<256&&sp.length;i++){const c=d.px.substr(i*6,6);sp[i].style.color=c=='000000'?'#262626':'#'+c;sp[i].style.textShadow=c=='000000'?'none':'0 0 6px #'+c}
+  const sb=$('#status');sb.innerHTML='';[['WLAN',d.ssid+' ('+d.rssi+' dBm)'],['IP-Adresse',d.ip],['Modus',d.mode],['Laufzeit',Math.floor(d.up/3600)+' h '+Math.floor(d.up%3600/60)+' min'],['Freier Speicher',Math.round(d.heap/1024)+' kB'],
+   ['WLAN-Abbrüche seit Start',d.drops?d.drops+' (zuletzt vor '+d.dropAgo+' min, Grund '+d.reason+' – '+(REASON[d.reason]||'sonstiger')+')':'keine'],
+   ['LED-Strom (geschätzt)',d.ma+' mA'],['Letzter Zeitabgleich',d.ntpAgo>=0?'vor '+d.ntpAgo+' min':'–'],['Letzter Start',d.boot]].forEach(r=>{const w=el('div','row');w.append(el('label',null,r[0]),el('span',null,r[1]));sb.append(w)});
+  $('#mqState').textContent=d.mqtt;
+ }catch(e){}
+ setTimeout(poll,1000)}
+function upload(){const f=$('#fw').files[0];if(!f)return toast('Bitte Datei wählen');
+ const x=new XMLHttpRequest(),fd=new FormData();fd.append('fw',f);
+ x.upload.onprogress=e=>$('#upst').textContent='Hochladen: '+Math.round(e.loaded/e.total*100)+' %';
+ x.onload=()=>{$('#upst').textContent=x.status==200?'Fertig – die Uhr startet neu…':'Fehler: '+x.responseText;if(x.status==200)setTimeout(()=>location.reload(),10000)};
+ x.onerror=()=>$('#upst').textContent='Verbindung abgebrochen – bitte noch einmal hochladen.';
+ x.open('POST','/update');x.send(fd)}
+load().then(poll);
+</script></body></html>

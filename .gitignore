@@ -5,3 +5,5 @@ build/
 *.bin
 .vscode/
 .DS_Store
+sim/wordclock-sim
+sketch.cpp

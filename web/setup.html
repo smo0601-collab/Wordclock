@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WordClock einrichten</title>
+<style>body{font:16px system-ui,sans-serif;background:#121216;color:#eee;margin:0;padding:20px}
+.c{max-width:420px;margin:auto;background:#1c1c22;border-radius:14px;padding:20px}
+h1{font-size:20px;margin-top:0}select,input{width:100%;padding:10px;margin:6px 0 14px;border-radius:8px;border:1px solid #333;background:#121216;color:#eee;font-size:16px;box-sizing:border-box}
+button{width:100%;padding:12px;border:0;border-radius:9px;background:#0a84ff;color:#fff;font-size:16px}small{color:#999}</style></head>
+<body><div class="c"><h1>WordClock einrichten</h1>
+<form method="POST" action="/wifi">
+<label>WLAN</label><select name="s" id="s"><option>Suche läuft…</option></select>
+<small>Oder Name manuell eingeben:</small><input name="m" placeholder="WLAN-Name (optional)">
+<label>Passwort</label><input name="p" type="password">
+<button>Speichern und verbinden</button></form>
+<p><small>Danach startet die Uhr neu, zeigt ihre IP-Adresse als Laufschrift und ist unter <b>http://wordclock.local</b> erreichbar.</small></p>
+<hr style="border:0;border-top:1px solid #333;margin:18px 0">
+<p><small>Kein Heimnetz vorhanden? Die Uhr kann auch ganz ohne Internet laufen. Sie öffnet dann ihr eigenes offenes WLAN „WordClock“ (ohne Passwort) und übernimmt die Uhrzeit von deinem Handy oder PC.</small></p>
+<button type="button" style="background:#444" onclick="if(confirm('Offline-Modus starten? Danach mit dem WLAN „WordClock“ verbinden.'))fetch('/api/offline?on=1').then(()=>document.body.innerHTML='<p style=padding:30px>Uhr startet neu. Bitte mit dem WLAN <b>WordClock</b> verbinden (kein Passwort nötig) und http://192.168.4.1 öffnen.</p>')">Ohne Heimnetz nutzen (Offline-Modus)</button></div>
+<script>fetch('/api/scan').then(r=>r.json()).then(l=>{const s=document.getElementById('s');s.innerHTML='';l.forEach(n=>{const o=document.createElement('option');o.value=n.s;o.textContent=n.s+' ('+n.r+' dBm)';s.appendChild(o)})})</script>
+</body></html>

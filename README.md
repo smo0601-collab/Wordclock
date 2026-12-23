@@ -17,12 +17,15 @@ aber mit eigener, komplett im Browser bedienbarer Oberfläche.
   - **Urlaub** als Zeitraum, **Geburtstage** als Liste (mit Alter und Glückwunsch-Laufschrift)
   - **Feiertage automatisch** nach Bundesland (inkl. Ostern, Pfingsten, Fronleichnam, Buß- und Bettag; Bayern mit/ohne Mariä Himmelfahrt, Augsburg, Teilgebiete Sachsen/Thüringen)
 - **Laufschrift** über das ganze Display (mit Umlauten, €, ♥) – sofort oder nach Zeitplan
-- **Animationen** über 16x16: pochendes Herz, Feuerwerk, Schnee, Regenbogen, Konfetti, Matrix – sofort oder nach Zeitplan
+- **Animationen** über 16x16: pochendes Herz, Feuerwerk, Schnee, Regenbogen, Konfetti, Matrix, Weihnachtsbaum, Kaminfeuer, Plasma, Sternenhimmel, Geburtstagstorte – sofort oder nach Zeitplan
 - **Überall testen und stoppen**: ▶-Vorschau direkt auf der Uhr, Stopp-Leiste solange etwas läuft
 - **WLAN**: Einrichtung über offenen Hotspot „WordClock-Setup“, WLAN jederzeit neu eingeben, automatische Wiederverbindung
 - **Offline-Modus** ohne Heimnetz/Internet: eigenes WLAN „WordClock“, Uhrzeit vom Handy/PC übernehmen oder manuell stellen
 - **Zugriffsschutz** (Benutzer `admin`, Passwort standardmäßig leer = kein Schutz)
 - **Updates über WLAN**: per Web-Oberfläche (.bin hochladen) oder direkt aus der Arduino IDE (Netzwerk-Port)
+- **Timer** mit großem Countdown, **Silvester-Countdown** mit Feuerwerk
+- **MQTT mit Home-Assistant-Erkennung**: Licht, Extra-Wörter, Laufschrift, Animationen und Timer erscheinen von selbst
+- **Sicherung** aller Einstellungen und Listen als Datei
 - **Smart-Home-Befehle** per HTTP (Home Assistant, ioBroker, iOS-Kurzbefehle …)
 
 ## Hardware & Verkabelung
@@ -57,8 +60,8 @@ Gehäuse, Front und Aufbau: [WordClock 16x16 – 2024 von AWSW auf Printables](h
 1. *Datei → Einstellungen → Zusätzliche Boardverwalter-URLs*:
    `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
 2. Boardverwalter: **esp32** von Espressif installieren (getestet mit 3.2.0).
-3. Bibliotheksverwaltung: **Adafruit NeoPixel** installieren (getestet mit 1.15.5).
-4. Ordner `firmware/WordClock16x16_WebUI` öffnen (`font.h` muss im selben Ordner liegen).
+3. Bibliotheksverwaltung: **Adafruit NeoPixel** (getestet mit 1.15.5) und **PubSubClient** von Nick O’Leary (getestet mit 2.8) installieren.
+4. Ordner `firmware/WordClock16x16_WebUI` öffnen (`font.h` und `web_ui.h` müssen im selben Ordner liegen).
 5. Board **ESP32 Dev Module**, Partition Scheme **Default 4MB with spiffs**, hochladen.
 
 ## Erste Einrichtung
@@ -74,7 +77,7 @@ Ohne Heimnetz: auf der Einrichtungsseite **„Ohne Heimnetz nutzen (Offline-Modu
 ## Updates
 
 - **Web-Oberfläche:** *System → Firmware-Update* → `WordClock_Update_WLAN.bin` hochladen.
-- **Arduino IDE:** *Werkzeuge → Port → Netzwerk-Ports → „wordclock at …“*, Passwort `wordclock`.
+- **Arduino IDE:** *Werkzeuge → Port → Netzwerk-Ports → „wordclock at …“*, Passwort `wordclock` – oder das Admin-Passwort, falls eines gesetzt ist.
 
 Einstellungen bleiben bei Updates erhalten.
 
@@ -105,8 +108,23 @@ Per USB `esptool erase_flash` ausführen und `WordClock_Komplett_USB_0x0.bin` ne
 
 ```
 firmware/WordClock16x16_WebUI/   Arduino-Sketch (.ino + font.h)
+web/                             Web-Oberfläche (HTML); danach tools/gen_web.py ausführen
+tools/gen_web.py                 packt web/ nach web_ui.h
 tools/gen_font.py                erzeugt font.h aus DejaVu Sans Bold
+sim/                             Simulator: Firmware auf dem PC (Linux) ausführen und testen
 ```
+
+## Simulator und Tests
+
+`sim/` führt die unveränderte Firmware auf einem Linux-PC aus, mit Web-Oberfläche unter `http://localhost:8080`:
+
+```
+arduino-cli compile --preprocess --fqbn esp32:esp32:esp32 firmware/WordClock16x16_WebUI > sketch.cpp
+sim/build.sh sketch.cpp ~/Arduino/libraries/PubSubClient/src
+sim/wordclock-sim          # von Hand ausprobieren
+python3 sim/test.py        # alle Tests
+```
+WLAN-Funk, LED-Timing und Speicherverbrauch des ESP32 bildet der Simulator nicht nach.
 
 ## Hinweise
 

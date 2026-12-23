@@ -1,6 +1,6 @@
 # WordClock 16x16 – alle Befehle (HTTP-API)
 
-Für Home Assistant, ioBroker, Node-RED, FHEM, iOS-Kurzbefehle, `curl` usw. Gilt für Firmware **2.7.0**.
+Für Home Assistant, ioBroker, Node-RED, FHEM, iOS-Kurzbefehle, `curl` usw. Gilt für Firmware **3.0.0**.
 
 **Adresse:** `http://wordclock.local` oder `http://<IP-Adresse>`. Im Offline-Modus: `http://192.168.4.1`.
 Alle Befehle sind einfache **HTTP-GET**-Aufrufe (Ausnahmen sind markiert). Antwort bei Erfolg: `OK`.
@@ -9,7 +9,7 @@ Alle Befehle sind einfache **HTTP-GET**-Aufrufe (Ausnahmen sind markiert). Antwo
 `http://admin:PASSWORT@wordclock.local/api/stop`.
 
 **Farben** bei `/api/scroll`, `/api/anim`, `/api/digital` und `/api/extra` als **Hex ohne `#`**, z. B. `FF0000` für Rot.
-Bei `/api/set` dagegen als **Dezimalzahl**, z. B. `16711680` für Rot (siehe [Farbtabelle](#farben-als-dezimalzahl)).
+Bei `/api/set` als `0xFF0000`, `%23FF0000` (kodiertes `#`) oder **Dezimalzahl** `16711680` (siehe [Farbtabelle](#farben-als-dezimalzahl)).
 
 **Umlaute und Leerzeichen** in Adressen URL-kodieren: Leerzeichen `%20`, Ä `%C3%84`, Ö `%C3%96`, Ü `%C3%9C`, ä `%C3%A4`, ö `%C3%B6`, ü `%C3%BC`, ß `%C3%9F`, ♥ `%E2%99%A5`, `!` darf so bleiben. Die meisten Systeme (Home Assistant, Kurzbefehle) machen das automatisch.
 
@@ -27,6 +27,7 @@ Bei `/api/set` dagegen als **Dezimalzahl**, z. B. `16711680` für Rot (siehe [Fa
 | `/api/scroll?text=Essen%20ist%20fertig!` | Laufschrift |
 | `/api/anim?id=0&sec=10` | Animation (0 = Herz) |
 | `/api/digital?sec=10` | Uhrzeit digital zeigen |
+| `/api/timer?min=8&text=Pizza` | Kurzzeitwecker |
 | `/api/stop` | Laufschrift/Animation/Vorschau sofort beenden |
 | `/api/state` | Zustand abfragen (JSON) |
 
@@ -103,6 +104,11 @@ Mit `&now=1` wird alles Laufende abgebrochen und sofort gestartet.
 | 3 | Regenbogen | nein |
 | 4 | Konfetti | nein |
 | 5 | Matrix | ja (Standard Grün) |
+| 6 | Weihnachtsbaum | nein |
+| 7 | Kaminfeuer | nein |
+| 8 | Plasma | nein |
+| 9 | Sternenhimmel | ja (Standard Warmweiß) |
+| 10 | Geburtstagstorte | nein |
 
 `sec` = Dauer 1–600 Sekunden (Standard 10).
 
@@ -111,6 +117,14 @@ Mit `&now=1` wird alles Laufende abgebrochen und sofort gestartet.
 /api/digital?sec=10
 /api/digital?sec=10&color=00C8FF&now=1
 ```
+
+### Timer
+```
+/api/timer?min=8                    8 Minuten
+/api/timer?min=1&sec=30&text=Tee    1:30, danach „Tee“ als Laufschrift
+/api/timer?min=0                    abbrechen
+```
+Höchstens 99:59. Am Ende blinken Rahmen und ALARM 12 Sekunden, auch nachts in Taghelligkeit.
 
 ### Vorschau / Test
 ```
@@ -124,7 +138,7 @@ Mit `&now=1` wird alles Laufende abgebrochen und sofort gestartet.
 
 ### Stoppen
 ```
-/api/stop                           beendet alles inkl. Warteschlange und Testbild
+/api/stop                           beendet alles inkl. Warteschlange, Timer und Testbild
 ```
 
 ---
@@ -145,6 +159,12 @@ Mit `&now=1` wird alles Laufende abgebrochen und sofort gestartet.
 | `up` | Laufzeit in Sekunden |
 | `heap` | freier Arbeitsspeicher (Bytes) |
 | `drops`, `reason`, `dropAgo` | WLAN-Abbrüche seit Start, letzter Grund, vor wie vielen Minuten |
+| `timer` | Restzeit des Timers in Sekunden (0 = aus) |
+| `ma` | geschätzter LED-Strom in mA |
+| `ntpAgo` | Minuten seit dem letzten Zeitabgleich (-1 = noch keiner) |
+| `boot` | Grund des letzten Starts |
+| `ap` | `1`, wenn das Einrichtungs-WLAN offen ist |
+| `mqtt` | `aus`, `verbunden`, `nicht verbunden` |
 | `px` | aktuelles Bild: 256 × 6 Hex-Zeichen (Zeile für Zeile) |
 
 ### `/api/config` (JSON)
@@ -182,7 +202,11 @@ Werte sind Zahlen (`0`/`1` für aus/an), Uhrzeiten in **Minuten seit Mitternacht
 | `colTime` | Farbe Uhrzeit | Dezimal |
 | `colBg` | Hintergrundfarbe | Dezimal |
 | `colExtra` | Standardfarbe Extra-Wörter | Dezimal |
-| `rainbow` | Zufallsfarbe alle 5 Min. | 0/1 |
+| `rainbow` | Farbverlauf der Uhrzeit | 0 fest, 1 Zufall alle 5 Min., 2 Regenbogen |
+| `quarter` | 10:15 Uhr | 0 VIERTEL NACH ZEHN, 1 VIERTEL ELF |
+| `twenty` | 10:20 / 10:40 Uhr | 0 ZWANZIG NACH/VOR, 1 ZEHN VOR/NACH HALB |
+| `genau` | „GENAU“ bei exakter Minute | 0/1 |
+| `nyShow` | Silvester-Countdown | 0/1 |
 | `smooth` | weiche Übergänge | 0/1 |
 | `showEsIst` | „ES IST“ anzeigen | 0/1 |
 | `showMinutes` | „+ 1–4 MINUTEN“ | 0/1 |
@@ -198,7 +222,7 @@ Werte sind Zahlen (`0`/`1` für aus/an), Uhrzeiten in **Minuten seit Mitternacht
 | `bdGreet` | Geburtstagsgruß als Laufschrift | 0/1 |
 | `bdEvery` | Gruß alle … Minuten | 1–1440 |
 | `bdFrom` / `bdTo` | Gruß-Zeitraum | Minuten |
-| `bdAnim` | Animation vor dem Gruß | 0–5, 255 = keine |
+| `bdAnim` | Animation vor dem Gruß | 0–10, 255 = keine |
 | `bdColor` | Farbe des Grußes | Dezimal |
 | `holRegion` | Feiertage nach Region | siehe unten |
 | `holScroll` | Feiertagsgruß stündlich 9–20 Uhr | 0/1 |
@@ -208,6 +232,9 @@ Werte sind Zahlen (`0`/`1` für aus/an), Uhrzeiten in **Minuten seit Mitternacht
 | `startCorner` | erste LED | 0 o. l., 1 o. r., 2 u. l., 3 u. r. |
 | `byColumns` | Streifenrichtung | 1 senkrecht, 0 waagerecht |
 | `serpentine` | Zickzack-Verdrahtung | 0/1 |
+| `mqHost`, `mqPort`, `mqUser`, `mqPass` | MQTT-Broker (leerer Host = aus) | Text / Zahl |
+| `mqTopic` | MQTT-Thema | Text, Standard `wordclock` |
+| `mqHa` | Home-Assistant-Erkennung | 0/1 |
 | `apName` | Name des eigenen WLANs (Offline) | Text (wirkt nach Neustart) |
 | `apPass` | dessen Passwort | leer oder 8–63 Zeichen |
 
@@ -250,12 +277,12 @@ Dezimal = Rot × 65536 + Grün × 256 + Blau (oder Hex-Code in einen Rechner ein
 /api/restart                    Neustart
 /api/offline?on=1               Offline-Modus ein (Neustart)
 /api/offline?on=0               Offline-Modus aus (Neustart)
-/api/wifireset                  WLAN-Daten löschen (Neustart, Einrichtungs-WLAN öffnet)
-/api/factory                    ALLE Einstellungen löschen (Neustart)
 /api/scan                       WLAN-Suche (JSON)
 ```
 **POST-Befehle** (werden normalerweise nur von der Web-Oberfläche benutzt):
 ```
+POST /api/wifireset                                     WLAN-Daten löschen (Neustart, Einrichtungs-WLAN öffnet)
+POST /api/factory                                       ALLE Einstellungen löschen (Neustart)
 POST /wifi          Formular: s=<WLAN>&p=<Passwort>     neues Heim-WLAN (Neustart)
 POST /api/auth      Formular: u=<Benutzer>&p=<Passwort> Zugriffsschutz (leeres p = aus)
 POST /api/list?k=…  Text: Zeitpläne (wr), Urlaub (vac), Geburtstage (bd), Laufschrift-/Animations-Zeitplan (sh)
@@ -265,7 +292,26 @@ POST /update        Datei-Upload: Firmware-Update (.bin)
 
 ---
 
-## 8. Beispiele
+## 8. MQTT
+
+Broker unter *System → MQTT / Home Assistant* eintragen. Mit eingeschalteter Erkennung legt Home Assistant das Gerät „WordClock“ selbst an, die `rest_command`-Beispiele unten sind dann nicht nötig.
+Standardthema ist `wordclock`, bei mehreren Uhren je Uhr ein anderes wählen.
+
+| Thema | Nachricht |
+|---|---|
+| `wordclock/status` | `online` / `offline` (von der Uhr) |
+| `wordclock/state`, `wordclock/light` | Zustand als JSON (von der Uhr) |
+| `wordclock/light/set` | `{"state":"ON","brightness":120,"color":{"r":0,"g":200,"b":255}}` |
+| `wordclock/extra/<Nr.>/set` | `ON` / `OFF`; Zustand unter `wordclock/extra/<Nr.>` |
+| `wordclock/text/set` | Text für die Laufschrift |
+| `wordclock/anim/set` | Nummer oder Name der Animation |
+| `wordclock/timer/set` | Minuten, `0` = abbrechen |
+| `wordclock/digital/set`, `wordclock/stop/set` | beliebig |
+| `wordclock/set/<Schlüssel>` | jede Einstellung aus Abschnitt 6, z. B. `wordclock/set/briNight` = `10` |
+
+Die Verbindung ist unverschlüsselt und nur für das Heimnetz gedacht.
+
+## 9. Beispiele
 
 ### curl / Browser
 ```bash
@@ -330,5 +376,6 @@ Mit Zugriffsschutz die Adresse als `http://admin:PASSWORT@wordclock.local/...` e
 ---
 
 ## Hinweise
+- **Neu in 3.0:** `wifireset` und `factory` gehen nur noch per POST. Aufrufe von fremden Webseiten werden mit 403 abgelehnt; hinter einem Reverse-Proxy muss dieser den ursprünglichen `Host` weitergeben.
 - `wordclock.local` funktioniert nicht in jedem Netz (z. B. manche Android-Geräte). Dann die IP-Adresse verwenden – am besten im Router eine feste IP für die Uhr vergeben.
 - Befehle, die Einstellungen ändern (`/api/set`, `/api/extra`, `/api/power`, `/api/bri`), werden dauerhaft gespeichert. Sehr häufiges Schalten (z. B. jede Sekunde) bitte vermeiden, um den Flash-Speicher zu schonen.
